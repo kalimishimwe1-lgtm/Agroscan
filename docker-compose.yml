@@ -1,0 +1,54 @@
+# Whole system:  cp .env.example .env  (edit it)  then  docker compose up -d --build
+services:
+  db:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?set MYSQL_ROOT_PASSWORD in .env}
+      MYSQL_DATABASE: agroscan
+      MYSQL_USER: agro
+      MYSQL_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env}
+    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
+    volumes: [dbdata:/var/lib/mysql]
+    healthcheck:
+      test: ["CMD","mysqladmin","ping","-h","localhost","-uroot","-p${MYSQL_ROOT_PASSWORD}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+  api:
+    build: ./server
+    restart: unless-stopped
+    depends_on:
+      db: {condition: service_healthy}
+    volumes: [uploads:/data/uploads]
+    environment:
+      NODE_ENV: production
+      PORT: 5000
+      DB_HOST: db
+      DB_USER: agro
+      DB_PASSWORD: ${DB_PASSWORD}
+      DB_NAME: agroscan
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env}
+      CLIENT_ORIGIN: ${CLIENT_ORIGIN:-http://localhost}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:?set ADMIN_EMAIL in .env}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?set ADMIN_PASSWORD in .env}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      ANTHROPIC_MODEL: ${ANTHROPIC_MODEL:-claude-sonnet-5-5}
+      MOMO_SUBSCRIPTION_KEY: ${MOMO_SUBSCRIPTION_KEY:-}
+      MOMO_API_USER: ${MOMO_API_USER:-}
+      MOMO_API_KEY: ${MOMO_API_KEY:-}
+      MOMO_BASE: ${MOMO_BASE:-https://sandbox.momodeveloper.mtn.com}
+      MOMO_ENV: ${MOMO_ENV:-sandbox}
+      MOMO_CURRENCY: ${MOMO_CURRENCY:-EUR}
+      AT_USERNAME: ${AT_USERNAME:-}
+      AT_API_KEY: ${AT_API_KEY:-}
+      AT_SENDER: ${AT_SENDER:-}
+      TRUST_PROXY: "1"
+  web:
+    build: ./client
+    restart: unless-stopped
+    depends_on: [api]
+    ports: ["${WEB_PORT:-80}:80"]
+volumes:
+  dbdata:
+  uploads:
