@@ -18,9 +18,48 @@ import Market from './pages/Market';
 import Coop from './pages/Coop';
 import {flushQueue} from './offline';
 
-function Nav({user,onLogout,site}){
+function Nav({user,onLogout,site,hash}){
   const {t,lang,setLang}=useT();const [open,setOpen]=useState(false);
   const L=(h,k)=><a href={'#'+h} onClick={()=>setOpen(false)}>{t(k)}</a>;
+  if(user){
+    const route=(hash.slice(1)||'/').split('/').filter(Boolean)[0]||'';
+    const links=[
+      {to:'/',key:'nav_home',icon:'⌂',roles:null},
+      {to:'/scan',key:'nav_scan',icon:'◎',roles:['farmer']},
+      {to:'/history',key:'nav_history',icon:'◷',roles:['farmer']},
+      {to:'/market',key:'nav_market',icon:'◇',roles:['farmer']},
+      {to:'/outbreaks',key:'nav_outbreaks',icon:'⌖',roles:null},
+      {to:'/coop',key:'nav_coop',icon:'♧',roles:['manager']},
+      {to:'/expert',key:'nav_expert',icon:'✚',roles:['expert','admin']},
+      {to:'/admin',key:'nav_admin',icon:'⚙',roles:['admin']},
+      {to:'/library',key:'nav_library',icon:'▤',roles:null},
+      {to:'/contact',key:'nav_contact',icon:'✉',roles:null}
+    ].filter(x=>!x.roles||x.roles.includes(user.role));
+    const title=links.find(x=>x.to.slice(1)===route)?.key||(route==='profile'?'profile':route==='upgrade'?'upgrade_t':'nav_home');
+    return <>
+      {site.announcement&&<div className="banner workspace-announcement">📢 {site.announcement}</div>}
+      <aside className={'workspace-sidebar'+(open?' open':'')}>
+        <a className="workspace-brand" href="#/"><img src="/icon.svg" alt="" width="34" height="34"/><span>AgroScan<small>Rwanda</small></span></a>
+        <nav className="workspace-links" aria-label="Main navigation">
+          {links.map(x=><a key={x.to} href={'#'+x.to} onClick={()=>setOpen(false)} className={route===x.to.slice(1)?'active':''} aria-current={route===x.to.slice(1)?'page':undefined}><span className="workspace-icon" aria-hidden="true">{x.icon}</span>{t(x.key)}</a>)}
+          {user.role==='farmer'&&user.plan!=='pro'&&<a href="#/upgrade" onClick={()=>setOpen(false)} className={route==='upgrade'?'active':''}><span className="workspace-icon" aria-hidden="true">★</span>{t('upgrade')}</a>}
+        </nav>
+        <div className="workspace-sidebar-bottom">
+          <a href="#/profile" onClick={()=>setOpen(false)} className={route==='profile'?'active':''}><span className="workspace-avatar">{user.name?.charAt(0)?.toUpperCase()}</span><span className="workspace-user"><b>{user.name}</b><small>{t(user.role==='farmer'?'farmer':user.role==='manager'?'nav_coop':user.role==='expert'?'nav_expert':'nav_admin')}</small></span></a>
+          <button className="workspace-logout" onClick={onLogout}>↪ {t('logout')}</button>
+        </div>
+      </aside>
+      {open&&<button className="workspace-scrim" aria-label="Close navigation" onClick={()=>setOpen(false)}/>}
+      <header className="workspace-topbar">
+        <button className="workspace-menu" aria-label="Open navigation" aria-expanded={open} onClick={()=>setOpen(!open)}>☰</button>
+        <div className="workspace-crumb"><span>AgroScan</span><b>/</b><strong>{t(title)}</strong></div>
+        <div className="workspace-top-actions">
+          <span className="langs">{['rw','en'].map(l=><button key={l} className={lang===l?'on':''} onClick={()=>setLang(l)}>{l.toUpperCase()}</button>)}</span>
+          <a className="workspace-top-profile" href="#/profile" aria-label={t('profile')}><span className="workspace-avatar">{user.name?.charAt(0)?.toUpperCase()}</span><span>{user.name.split(' ')[0]}</span></a>
+        </div>
+      </header>
+    </>;
+  }
   return <>
     {site.announcement&&<div className="banner">📢 {site.announcement}</div>}
     <header className="nav"><div className="wrap navin">
@@ -67,7 +106,7 @@ export default function App(){
     case 'admin':page=guard(['admin'],<Admin user={user} site={site} onSite={()=>api('/settings').then(setSite)}/>);break;
     default:page=<Home user={user} site={site}/>;
   }
-  return <LangCtx.Provider value={{lang,setLang}}><Nav user={user} onLogout={logout} site={site}/><main>{page}</main>
-    <Foot/></LangCtx.Provider>;
+  return <LangCtx.Provider value={{lang,setLang}}><div className={user?'workspace':'public-site'}><Nav user={user} onLogout={logout} site={site} hash={hash}/><main>{page}</main>
+    <Foot/></div></LangCtx.Provider>;
 }
 function Foot(){const {t}=useT();return <footer className="foot"><div className="wrap">{t('footer')}</div></footer>}

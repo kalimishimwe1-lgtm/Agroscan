@@ -53,7 +53,7 @@ r.post('/checkout',async(req,res)=>{
   const provider=momoOn()?'mtn_momo':'manual';
   if(provider==='mtn_momo'&&!phone)return res.status(400).json({error:'Enter the MTN number to pay with, for example 0788123456.'});
   const reference=crypto.randomUUID();
-  const [x]=await pool.query('INSERT INTO payments(user_id,provider,reference,phone,amount,currency,plan_days) VALUES(?,?,?,?,?,?,?)',[req.user.id,provider,reference,phone,amount,process.env.MOMO_CURRENCY||'RWF',days]);
+  const [x]=await pool.query('INSERT INTO payments(user_id,provider,reference,phone,amount,currency,plan_days) VALUES(?,?,?,?,?,?,?) RETURNING id',[req.user.id,provider,reference,phone,amount,process.env.MOMO_CURRENCY||'RWF',days]);
   const p={id:x.insertId,reference,phone,amount,currency:process.env.MOMO_CURRENCY||'RWF'};
   if(provider==='mtn_momo'){
     try{await momoRequest(p)}catch(e){await pool.query("UPDATE payments SET status='failed',error=? WHERE id=?",[e.message.slice(0,190),p.id]);console.error('momo',e.message);return res.status(502).json({error:'Could not start the payment. Try again in a minute.'})}

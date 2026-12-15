@@ -15,8 +15,8 @@ const like=q=>'%'+String(q).replace(/[%_\\]/g,'').slice(0,60)+'%';
 const pw=()=>{const a='ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789';return Array.from({length:12},()=>a[crypto.randomInt(a.length)]).join('')};
 
 r.get('/overview',async(req,res)=>{
-  const [[u]]=await pool.query("SELECT COUNT(*) total,SUM(role='farmer') farmers,SUM(role='expert') experts,SUM(plan='pro') pro,SUM(status='disabled') disabled FROM users");
-  const [[s]]=await pool.query("SELECT COUNT(*) total,SUM(source='ai') ai,SUM(source='expert') expert,SUM(needs_expert=1 AND status IN('queued','completed') AND (source IS NULL OR source='ai')) waiting,SUM(created_at>=NOW()-INTERVAL 7 DAY) week FROM scans");
+  const [[u]]=await pool.query("SELECT COUNT(*) total,COUNT(*) FILTER(WHERE role='farmer') farmers,COUNT(*) FILTER(WHERE role='expert') experts,COUNT(*) FILTER(WHERE plan='pro') pro,COUNT(*) FILTER(WHERE status='disabled') disabled FROM users");
+  const [[s]]=await pool.query("SELECT COUNT(*) total,COUNT(*) FILTER(WHERE source='ai') ai,COUNT(*) FILTER(WHERE source='expert') expert,COUNT(*) FILTER(WHERE needs_expert=1 AND status IN('queued','completed') AND (source IS NULL OR source='ai')) waiting,COUNT(*) FILTER(WHERE created_at>=NOW()-INTERVAL '7 days') week FROM scans");
   const [[m]]=await pool.query("SELECT COUNT(*) n FROM contact_messages WHERE status='new'");
   const [top]=await pool.query("SELECT label,COUNT(*) n FROM scans WHERE status='completed' AND label IS NOT NULL AND label NOT IN('Healthy','Not a crop plant','Unclear') GROUP BY label ORDER BY n DESC LIMIT 5");
   const [byc]=await pool.query("SELECT c.name,COUNT(*) n FROM scans s JOIN crops c ON c.id=s.crop_id GROUP BY c.id ORDER BY n DESC");
@@ -25,7 +25,7 @@ r.get('/overview',async(req,res)=>{
 // users
 r.get('/users',async(req,res)=>{
   const w=[],p=[];
-  if(req.query.q){w.push('(name LIKE ? OR email LIKE ?)');p.push(like(req.query.q),like(req.query.q))}
+  if(req.query.q){w.push('(name ILIKE ? OR email ILIKE ?)');p.push(like(req.query.q),like(req.query.q))}
   for(const k of ['role','plan','status'])if(req.query[k]){w.push(k+'=?');p.push(String(req.query[k]))}
   const pg=page(req.query.page),W=w.length?'WHERE '+w.join(' AND '):'';
   const [[t]]=await pool.query('SELECT COUNT(*) n FROM users '+W,p);
@@ -38,7 +38,7 @@ r.post('/users',async(req,res)=>{
   let coopId=null;if(role==='manager'||b.coop_id){const [[c]]=await pool.query('SELECT id FROM cooperatives WHERE id=?',[+b.coop_id]);if(!c)return res.status(400).json({error:'Choose the cooperative for this manager.'});coopId=c.id}
   const p=pw();
   try{await pool.query('INSERT INTO users(name,email,password_hash,role,coop_id) VALUES(?,?,?,?,?)',[name,email,await bcrypt.hash(p,10),role,coopId])}
-  catch(e){if(e.code==='ER_DUP_ENTRY')return res.status(409).json({error:'This email already exists.'});throw e}
+  catch(e){if(e.code==='23505')return res.status(409).json({error:'This email already exists.'});throw e}
   await audit(req,'user_created',email+' '+role);res.status(201).json({temporaryPassword:p});
 });
 r.patch('/users/:id',async(req,res)=>{
@@ -69,7 +69,7 @@ r.post('/coops',async(req,res)=>{
   if(name.length<3)return res.status(400).json({error:'Enter the cooperative name.'});
   for(let i=0;i<5;i++){
     try{await pool.query('INSERT INTO cooperatives(name,district,code) VALUES(?,?,?)',[name,district,genCode(n=>crypto.randomInt(n))]);await audit(req,'coop_created',name);return res.status(201).json({ok:true})}
-    catch(e){if(e.code==='ER_DUP_ENTRY'&&/name/i.test(e.message))return res.status(409).json({error:'A cooperative with this name exists.'});if(e.code!=='ER_DUP_ENTRY')throw e}
+    catch(e){if(e.code==='23505'&&/name/i.test(e.message))return res.status(409).json({error:'A cooperative with this name exists.'});if(e.code!=='23505')throw e}
   }
   res.status(500).json({error:'Try again.'});
 });
@@ -77,7 +77,7 @@ r.patch('/coops/:id',async(req,res)=>{
   const name=clean(req.body?.name,150),district=districtOf(req.body?.district);
   if(name.length<3)return res.status(400).json({error:'Enter the cooperative name.'});
   try{const [x]=await pool.query('UPDATE cooperatives SET name=?,district=? WHERE id=?',[name,district,id(req)]);if(!x.affectedRows)return res.status(404).json({error:'Not found.'})}
-  catch(e){if(e.code==='ER_DUP_ENTRY')return res.status(409).json({error:'A cooperative with this name exists.'});throw e}
+  catch(e){if(e.code==='23505')return res.status(409).json({error:'A cooperative with this name exists.'});throw e}
   await audit(req,'coop_changed',name);res.json({ok:true});
 });
 r.delete('/coops/:id',async(req,res)=>{
@@ -94,7 +94,7 @@ const dBody=async b=>{
 r.post('/diseases',async(req,res)=>{
   const x=await dBody(req.body||{});if(x.error)return res.status(400).json({error:x.error});
   try{await pool.query('INSERT INTO diseases(crop_id,name,scientific,risk,description,symptoms,treatment,prevention) VALUES(?,?,?,?,?,?,?,?)',x.v)}
-  catch(e){if(e.code==='ER_DUP_ENTRY')return res.status(409).json({error:'A disease with this name exists.'});throw e}
+  catch(e){if(e.code==='23505')return res.status(409).json({error:'A disease with this name exists.'});throw e}
   await audit(req,'disease_added',x.v[1]);res.status(201).json({ok:true});
 });
 r.put('/diseases/:id',async(req,res)=>{
@@ -133,7 +133,7 @@ r.get('/alerts',async(req,res)=>{const [rows]=await pool.query('SELECT a.*,d.nam
 r.post('/alerts',async(req,res)=>{
   const b=req.body||{},district=districtOf(b.district),title=clean(b.title,200),message=clean(b.message,300);
   if(!district||title.length<3||message.length<5)return res.status(400).json({error:'Choose a district and write a title and a message.'});
-  const [x]=await pool.query('INSERT INTO alerts(district,title,message,auto) VALUES(?,?,?,0)',[district,title,message]);
+  const [x]=await pool.query('INSERT INTO alerts(district,title,message,auto) VALUES(?,?,?,0) RETURNING id',[district,title,message]);
   const sent=b.sms?await notifyDistrict(x.insertId,district,'AgroScan: '+title+'. '+message):0;
   await audit(req,'alert_sent',district+' sms '+sent);res.status(201).json({id:x.insertId,sms_sent:sent});
 });

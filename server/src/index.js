@@ -61,8 +61,8 @@ process.on('unhandledRejection',e=>console.error('unhandled',e));
 const PORT=+process.env.PORT||5000;
 app.listen(PORT,()=>console.log(`AgroScan API on http://localhost:${PORT}`));
 (async function connect(){
-  try{await initDb();await pool.query('SELECT 1');console.log('MySQL connected. AI analysis:',process.env.ANTHROPIC_API_KEY?'ON':'OFF (scans go to the agronomist queue)')}
+  try{await initDb();await pool.query('SELECT 1');console.log('PostgreSQL connected. AI analysis:',process.env.ANTHROPIC_API_KEY?'ON':'OFF (scans go to the agronomist queue)')}
   catch(e){
-    if(e.code==='ER_ACCESS_DENIED_ERROR'||e.code==='WEAK_ADMIN_PASSWORD'){console.error('\n'+(e.code==='WEAK_ADMIN_PASSWORD'?e.message:'MySQL refused the login. Check DB_USER and DB_PASSWORD in server/.env.')+'\n');process.exit(1)}
-    console.error('MySQL connection failed ('+(e.code||e.message)+'). Retrying in 5 s...');setTimeout(connect,5000)}
+    if(e.code==='28P01'||e.code==='WEAK_ADMIN_PASSWORD'){console.error('\n'+(e.code==='WEAK_ADMIN_PASSWORD'?e.message:'PostgreSQL refused the login. Check DATABASE_URL or PG* settings in server/.env.')+'\n');process.exit(1)}
+    console.error('PostgreSQL connection failed ('+(e.code||e.message)+'). Retrying in 5 s...');setTimeout(connect,5000)}
 })();

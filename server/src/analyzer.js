@@ -1,13 +1,12 @@
 // Sends the photo to a vision model and returns a checked result (see rules.interpret).
 // Treatments always come from our own knowledge base, never from the model.
-import fs from 'node:fs/promises';
 import {interpret} from './rules.js';
 
 export const enabled=()=>!!process.env.ANTHROPIC_API_KEY;
 const LANG={rw:'Kinyarwanda',en:'English',fr:'French'};
 
-export async function analyze({file,mime,crop,notes,lang,diseases}){
-  const img=(await fs.readFile(file)).toString('base64');
+export async function analyze({image,mime,crop,notes,lang,diseases}){
+  const img=image.toString('base64');
   const names=diseases.map(d=>`- ${d.name}${d.scientific?` (${d.scientific})`:''}`).join('\n');
   const system=`You help smallholder farmers in Rwanda check crop photos. You are careful and honest: if the photo is unclear, say so and lower your confidence.
 The farmer says the crop is: ${crop}. Known diseases for this crop in our database:

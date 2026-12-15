@@ -12,7 +12,7 @@ r.get('/',async(req,res)=>{
   const w=["l.status='active'"],p=[];
   if(+req.query.crop_id){w.push('l.crop_id=?');p.push(+req.query.crop_id)}
   const d=districtOf(req.query.district);if(d){w.push('l.district=?');p.push(d)}
-  if(req.query.q){w.push('l.product LIKE ?');p.push(like(req.query.q))}
+  if(req.query.q){w.push('l.product ILIKE ?');p.push(like(req.query.q))}
   const pg=page(req.query.page,12);
   const [[t]]=await pool.query(`SELECT COUNT(*) n FROM listings l WHERE ${w.join(' AND ')}`,p);
   const [rows]=await pool.query(`${SEL} WHERE ${w.join(' AND ')} ORDER BY l.id DESC LIMIT ? OFFSET ?`,[...p,pg.limit,pg.offset]);
@@ -34,7 +34,7 @@ r.post('/',async(req,res)=>{
   const [[c]]=await pool.query('SELECT id FROM crops WHERE id=?',[x.v.crop_id]);if(!c)return res.status(400).json({error:'Choose the crop.'});
   const [[{n}]]=await pool.query("SELECT COUNT(*) n FROM listings WHERE user_id=? AND status='active'",[req.user.id]);
   if(n>=10)return res.status(400).json({error:'You can have at most 10 active listings. Mark some as sold first.'});
-  const [i]=await pool.query('INSERT INTO listings(user_id,crop_id,product,quantity_kg,price_per_kg,district,description) VALUES(?,?,?,?,?,?,?)',[req.user.id,c.id,x.v.product,x.v.kg,x.v.price,x.v.district,x.v.description]);
+  const [i]=await pool.query('INSERT INTO listings(user_id,crop_id,product,quantity_kg,price_per_kg,district,description) VALUES(?,?,?,?,?,?,?) RETURNING id',[req.user.id,c.id,x.v.product,x.v.kg,x.v.price,x.v.district,x.v.description]);
   await audit(req,'listing_created','listing '+i.insertId);res.status(201).json({id:i.insertId});
 });
 r.patch('/:id',async(req,res)=>{

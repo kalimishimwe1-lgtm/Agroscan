@@ -1,15 +1,15 @@
 # AgroScan: where we stopped and what comes next
 
-_Last updated: 12 Dec 2026_
+_Last updated: 15 Dec 2026_
 
 ## Status
-- v2.1 is built: React + Express + MySQL, farmer app, agronomist desk, admin panel, Pro plan (MoMo or manual), outbreak map and alerts, farmers market, offline scans, EN/RW.
-- 14 server tests pass. **Nothing has been run end to end yet.**
+- v2.1 is built: React + Express + PostgreSQL, farmer app, agronomist desk, admin panel, Pro plan (MoMo or manual), outbreak map and alerts, farmers market, offline scans, EN/RW, and private Supabase photo storage.
+- 19 server tests pass. **Nothing has been run end to end against Supabase or Render yet.**
 
-## Open problem (start here next time)
-- (Check again) Disease library shows "The app cannot reach the AgroScan server". The backend starts and says "MySQL connected".
-- Already tried: new `vite.config.js` proxy to `127.0.0.1:5000`, removing old service workers.
-- Next checks: open `http://127.0.0.1:5000/api/diseases` and `http://localhost:5173/api/diseases`; note the status number now shown in the error; look at F12 → Network → the `diseases` request.
+## Deployment checkpoint
+- Render Blueprint added for Supabase Postgres, Supabase Storage, API, and static client.
+- Configure `DATABASE_URL`, the private Storage secret, admin credentials, `CLIENT_ORIGIN`, and `VITE_API_URL` in Render before deploying.
+- The new Supabase database starts with seeded tables; existing MySQL data is not imported automatically.
 
 ## To test (README has the full checklist)
 1. Register farmer with district and phone, scan without an AI key, see it in the agronomist queue.

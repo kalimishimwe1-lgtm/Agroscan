@@ -39,10 +39,10 @@ r.post('/register',async(req,res)=>{
     const phone=b.phone?normalizePhone(b.phone):null,district=districtOf(b.district);
     if(b.phone&&!phone)return res.status(400).json({error:'Enter a valid Rwandan phone number, for example 0788123456.'});
     const optin=b.sms_optin&&phone&&district?1:0;
-    const [x]=await pool.query("INSERT INTO users(name,email,password_hash,phone,district,sms_optin) VALUES(?,?,?,?,?,?)",[name,email,await bcrypt.hash(pw,10),phone,district,optin]);
+    const [x]=await pool.query("INSERT INTO users(name,email,password_hash,phone,district,sms_optin) VALUES(?,?,?,?,?,?) RETURNING id",[name,email,await bcrypt.hash(pw,10),phone,district,optin]);
     const u={id:x.insertId,name,email,phone,district,role:'farmer',plan:'free',sms_optin:optin};
     await audit(req,'register',email,u.id);res.status(201).json({token:sign(u),user:pub(u)});
-  }catch(e){if(e.code==='ER_DUP_ENTRY')return res.status(409).json({error:'This email already has an account. Log in instead.'});throw e}
+  }catch(e){if(e.code==='23505')return res.status(409).json({error:'This email already has an account. Log in instead.'});throw e}
 });
 r.post('/login',async(req,res)=>{
   const email=clean(req.body?.email,190).toLowerCase(),pw=String(req.body?.password||'');

@@ -13,12 +13,14 @@ r.get('/summary',async(req,res)=>{
   const c=req.user.coop_id,d=days(req.query.days);
   const [[coop]]=await pool.query('SELECT id,name,district,code FROM cooperatives WHERE id=?',[c]);
   const [[m]]=await pool.query("SELECT COUNT(*) members FROM users WHERE coop_id=? AND role='farmer' AND status='active'",[c]);
-  const [[s]]=await pool.query(`SELECT COUNT(*) scans,SUM(s.status IN('queued','analyzing') OR (s.needs_expert=1 AND s.source IS NULL)) waiting,SUM(s.label='Healthy') healthy,
-    SUM(s.disease_id IS NOT NULL AND s.needs_expert=0) cases,SUM(s.disease_id IS NOT NULL AND s.needs_expert=0 AND dz.risk='high') high_cases,COUNT(DISTINCT s.user_id) active_members
-    FROM scans s JOIN users u ON u.id=s.user_id LEFT JOIN diseases dz ON dz.id=s.disease_id WHERE u.coop_id=? AND s.created_at>=NOW()-INTERVAL ${d} DAY`,[c]);
+  const [[s]]=await pool.query(`SELECT COUNT(*) scans,
+    COUNT(*) FILTER(WHERE s.status IN('queued','analyzing') OR (s.needs_expert=1 AND s.source IS NULL)) waiting,
+    COUNT(*) FILTER(WHERE s.label='Healthy') healthy,COUNT(*) FILTER(WHERE s.disease_id IS NOT NULL AND s.needs_expert=0) cases,
+    COUNT(*) FILTER(WHERE s.disease_id IS NOT NULL AND s.needs_expert=0 AND dz.risk='high') high_cases,COUNT(DISTINCT s.user_id) active_members
+    FROM scans s JOIN users u ON u.id=s.user_id LEFT JOIN diseases dz ON dz.id=s.disease_id WHERE u.coop_id=? AND s.created_at>=NOW()-INTERVAL '${d} days'`,[c]);
   const [top]=await pool.query(`SELECT s.label,dz.risk,COUNT(*) n FROM scans s JOIN users u ON u.id=s.user_id LEFT JOIN diseases dz ON dz.id=s.disease_id
-    WHERE u.coop_id=? AND ${RECENT} AND s.disease_id IS NOT NULL AND s.created_at>=NOW()-INTERVAL ${d} DAY GROUP BY s.label,dz.risk ORDER BY n DESC LIMIT 8`,[c]);
-  const [byCrop]=await pool.query(`SELECT cr.name,COUNT(*) n FROM scans s JOIN users u ON u.id=s.user_id JOIN crops cr ON cr.id=s.crop_id WHERE u.coop_id=? AND s.created_at>=NOW()-INTERVAL ${d} DAY GROUP BY cr.id ORDER BY n DESC`,[c]);
+    WHERE u.coop_id=? AND ${RECENT} AND s.disease_id IS NOT NULL AND s.created_at>=NOW()-INTERVAL '${d} days' GROUP BY s.label,dz.risk ORDER BY n DESC LIMIT 8`,[c]);
+  const [byCrop]=await pool.query(`SELECT cr.name,COUNT(*) n FROM scans s JOIN users u ON u.id=s.user_id JOIN crops cr ON cr.id=s.crop_id WHERE u.coop_id=? AND s.created_at>=NOW()-INTERVAL '${d} days' GROUP BY cr.id ORDER BY n DESC`,[c]);
   res.json({coop,days:d,members:m.members,scans:{total:s.scans,waiting:+s.waiting||0,healthy:+s.healthy||0,cases:+s.cases||0,high_cases:+s.high_cases||0,active_members:s.active_members},top,byCrop});
 });
 // each member with the latest scan and a flag when a high-risk disease was confirmed in the last 14 days
@@ -27,7 +29,7 @@ r.get('/members',async(req,res)=>{
     (SELECT COUNT(*) FROM scans s WHERE s.user_id=u.id) scans,
     (SELECT MAX(s.created_at) FROM scans s WHERE s.user_id=u.id) last_scan,
     (SELECT s.label FROM scans s WHERE s.user_id=u.id AND s.status='completed' ORDER BY s.id DESC LIMIT 1) last_label,
-    (SELECT COUNT(*) FROM scans s JOIN diseases dz ON dz.id=s.disease_id WHERE s.user_id=u.id AND dz.risk='high' AND s.needs_expert=0 AND s.status='completed' AND s.created_at>=NOW()-INTERVAL 14 DAY) high_recent
+    (SELECT COUNT(*) FROM scans s JOIN diseases dz ON dz.id=s.disease_id WHERE s.user_id=u.id AND dz.risk='high' AND s.needs_expert=0 AND s.status='completed' AND s.created_at>=NOW()-INTERVAL '14 days') high_recent
     FROM users u WHERE u.coop_id=? AND u.role='farmer' AND u.status='active' ORDER BY high_recent DESC,u.name`,[req.user.coop_id]);
   res.json({rows});
 });
@@ -46,7 +48,7 @@ r.post('/code',async(req,res)=>{
   for(let i=0;i<5;i++){
     const code=genCode(n=>Math.floor(Math.random()*n));
     try{await pool.query('UPDATE cooperatives SET code=? WHERE id=?',[code,req.user.coop_id]);await audit(req,'coop_code_changed','');return res.json({code})}
-    catch(e){if(e.code!=='ER_DUP_ENTRY')throw e}
+    catch(e){if(e.code!=='23505')throw e}
   }
   res.status(500).json({error:'Try again.'});
 });

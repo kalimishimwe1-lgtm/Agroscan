@@ -6,7 +6,7 @@ r.get('/crops',async(req,res)=>{const [rows]=await pool.query('SELECT id,slug,na
 r.get('/diseases',async(req,res)=>{
   const w=[],p=[];
   if(+req.query.crop_id){w.push('d.crop_id=?');p.push(+req.query.crop_id)}
-  if(req.query.q){w.push('(d.name LIKE ? OR d.scientific LIKE ?)');const l='%'+String(req.query.q).replace(/[%_\\]/g,'').slice(0,60)+'%';p.push(l,l)}
+  if(req.query.q){w.push('(d.name ILIKE ? OR d.scientific ILIKE ?)');const l='%'+String(req.query.q).replace(/[%_\\]/g,'').slice(0,60)+'%';p.push(l,l)}
   const [rows]=await pool.query(`SELECT d.id,d.name,d.scientific,d.risk,d.description,d.symptoms,d.treatment,d.prevention,c.name AS crop,c.emoji FROM diseases d JOIN crops c ON c.id=d.crop_id ${w.length?'WHERE '+w.join(' AND '):''} ORDER BY c.name,d.name`,p);
   res.json({diseases:rows.map(d=>({...d,symptoms:parseList(d.symptoms),treatment:parseList(d.treatment),prevention:parseList(d.prevention)}))});
 });

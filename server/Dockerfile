@@ -4,6 +4,7 @@ ENV NODE_ENV=production
 COPY package.json ./
 RUN npm install --omit=dev
 COPY src ./src
+COPY certs ./certs
 RUN mkdir -p /data/uploads && chown -R node:node /data /app
 ENV UPLOAD_DIR=/data/uploads
 USER node

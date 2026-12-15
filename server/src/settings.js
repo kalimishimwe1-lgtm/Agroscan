@@ -7,6 +7,6 @@ export async function getSettings(){
   cache={...DEFAULTS,...Object.fromEntries(rows.map(r=>[r.k,r.v]))};at=Date.now();return cache;
 }
 export async function saveSettings(o){
-  for(const [k,v] of Object.entries(o))await pool.query('INSERT INTO settings(k,v) VALUES(?,?) ON DUPLICATE KEY UPDATE v=VALUES(v)',[k,String(v)]);
+  for(const [k,v] of Object.entries(o))await pool.query('INSERT INTO settings(k,v) VALUES(?,?) ON CONFLICT(k) DO UPDATE SET v=EXCLUDED.v',[k,String(v)]);
   cache=null;
 }
